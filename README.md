@@ -6,10 +6,10 @@
 
 ## MVP / PoC
 
-- [ ] Webcam-Standbild aufnehmen
-- [ ] In 3×3 Kacheln teilen und mischen
-- [ ] Tippen tauscht zwei Kacheln
-- [ ] Gelöst → kleine Animation, Zeit und Züge
+- [x] Webcam-Standbild aufnehmen
+- [x] In 3×3 Kacheln teilen und mischen
+- [x] Tippen tauscht zwei Kacheln
+- [x] Gelöst → kleine Animation, Zeit und Züge
 
 **Fertig, wenn** Ich kann mein Gesicht zurücksortieren.
 
@@ -34,8 +34,8 @@ Den Inhalt von [`PROMPT.md`](PROMPT.md) in Claude, ChatGPT oder ein anderes Mode
 
 ## Log
 
-- Modell(e):
-- Aktive Prompting-Zeit:
-- Von Hand korrigiert:
-- Bester Prompt:
+- Modell(e): Vibe Code (mistral-large-4-0), umgesetzt auf Basis von PROMPT.md
+- Aktive Prompting-Zeit: 1 Session
+- Von Hand korrigiert: nein
+- Bester Prompt: PROMPT.md unverändert
 - Link: https://24times26.github.io/06-verwechsel-portraet/
