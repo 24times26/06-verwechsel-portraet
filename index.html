@@ -2,7 +2,7 @@
 <html lang="de-CH">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Verwechsel-Porträt · Tür 6 · 24times26</title>
 <style>
   :root { --bg:#0f172a; --fg:#e2e8f0; --mut:#94a3b8; --acc:#fbbf24; }
@@ -34,6 +34,26 @@
   button.ghost { background:rgba(148,163,184,.18); color:var(--fg); border:1px solid rgba(148,163,184,.4); }
   video { display:none; }
 </style>
+<style>
+:root { --bg:#14171b; --fg:#f8f7f3; --mut:#d1d6d1; --acc:#c6e792; }
+html,body { min-height:100%; overflow:auto; }
+#app { min-height:100dvh; height:auto; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); align-items:center; justify-content:center; }
+header,footer { width:min(100%,35rem); }
+footer { display:flex; justify-content:center; gap:.5rem; flex-wrap:wrap; padding:8px; }
+footer button { font-size:.92rem; padding:8px 12px; }
+#board { flex:none; position:relative; width:min(100%,35rem, max(205px, 100dvh - 9rem)); aspect-ratio:1; min-height:auto; }
+.tile { border-radius:4px; }
+.reference { position:absolute; inset:8px; width:calc(100% - 16px); height:calc(100% - 16px); }
+#overlay { background:#14171b; overflow:auto; justify-content:safe center; padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left)); }
+video:not([hidden]) { display:block; width:min(65vw,40dvh,22rem); aspect-ratio:1; object-fit:cover; transform:scaleX(-1); border-radius:8px; }
+#err { color:#ffb7ad; }
+@media (prefers-reduced-motion:reduce) { .tile.win { animation:none; } }
+</style>
+<style>
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+button:where(:not([disabled])) { min-height: 44px; min-width: 44px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+</style>
 </head>
 <body>
 <div id="app">
@@ -45,15 +65,15 @@
     </div>
   </header>
   <div id="board"></div>
-  <div style="text-align:center;padding:10px;"><button id="newBtn" class="ghost">Neues Foto</button></div>
+  <footer><button id="newBtn" class="ghost">Neues Foto</button><button id="preview" class="ghost">Vorlage ansehen</button></footer>
 </div>
-<video id="cam" playsinline muted></video>
+
 <div id="overlay">
-  <div class="logo">🤳</div>
+  <video id="cam" playsinline muted hidden></video>
   <h2>Verwechsel-Porträt</h2>
   <p>Nimm ein Foto von dir. Es wird in 3×3 Kacheln zerschnitten und gemischt – Augen und Mund landen irgendwo vertauscht. Tippe zwei Kacheln an, um sie zu tauschen, und sortiere dein Gesicht zurück.</p>
   <button id="startBtn">Kamera starten</button>
-  <div id="err"></div>
+  <div id="err" role="alert"></div>
 </div>
 <script>
 (() => {
@@ -61,30 +81,59 @@
   const board = $('#board'), overlay = $('#overlay'), errBox = $('#err');
   const video = $('#cam'), startBtn = $('#startBtn'), newBtn = $('#newBtn');
   const movesEl = $('#moves'), timeEl = $('#time');
+  const preview = $("#preview");
+  let cameraAttempt = 0, winTimer = 0;
   const N = 3; let tiles = [], order = [], sel = -1, moves = 0, startT = 0, timerId = 0, playing = false, snap = null;
 
   function showErr(m) { errBox.textContent = m; }
+  function stopCamera() {
+    cameraAttempt++;
+    video.srcObject?.getTracks().forEach(track => track.stop());
+    video.srcObject = null;
+    video.hidden = true;
+  }
   async function startCam() {
-    showErr(''); startBtn.disabled = true;
+    const attempt = ++cameraAttempt;
+    showErr('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      showErr('Öffne die App über HTTPS in einem Browser mit Kamerazugriff.');
+      return;
+    }
+    startBtn.disabled = true;
+    startBtn.textContent = 'Warte auf Kamera …';
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-      video.srcObject = stream; await video.play();
-    } catch (e) {
-      showErr('Kamera nicht verfügbar: ' + (e && e.name === 'NotAllowedError' ? 'Bitte Freigabe erlauben und neu laden.' : (e && e.message || 'unbekannter Fehler')));
-      startBtn.disabled = false; return;
+      if (attempt !== cameraAttempt) { stream.getTracks().forEach(track => track.stop()); return; }
+      video.srcObject = stream;
+      video.hidden = false;
+      await video.play();
+      if (attempt !== cameraAttempt) return;
+      startBtn.textContent = 'Foto aufnehmen';
+    } catch (error) {
+      if (attempt !== cameraAttempt) return;
+      stopCamera();
+      showErr(error.name === 'NotAllowedError' ? 'Erlaube die Kamera in den Website-Einstellungen und versuche es erneut.' : 'Die Kamera ist nicht verfügbar. Prüfe, ob sie frei ist.');
+      startBtn.textContent = 'Kamera starten';
     }
-    overlay.classList.add('hidden');
-    takePhoto();
+    startBtn.disabled = false;
   }
   function takePhoto() {
-    const w = 600, h = 600;
-    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (video.readyState < 2 || !vw || !vh) {
+      showErr('Das Kamerabild ist noch nicht bereit. Warte einen Moment und versuche es erneut.');
+      return;
+    }
+    const c = document.createElement('canvas');
+    c.width = c.height = 600;
     const ctx = c.getContext('2d');
-    ctx.translate(w, 0); ctx.scale(-1, 1);
-    const vw = video.videoWidth || w, vh = video.videoHeight || h;
-    const s = Math.max(w / vw, h / vh);
-    ctx.drawImage(video, (w - vw * s) / 2, (h - vh * s) / 2, vw * s, vh * s);
-    snap = c; build();
+    ctx.translate(600, 0); ctx.scale(-1, 1);
+    const size = Math.min(vw, vh);
+    ctx.drawImage(video, (vw - size) / 2, (vh - size) / 2, size, size, 0, 0, 600, 600);
+    snap = c;
+    stopCamera();
+    overlay.classList.add('hidden');
+    build();
+    tiles[0].focus();
   }
   function build() {
     board.innerHTML = ''; tiles = []; order = [];
@@ -96,6 +145,8 @@
     order.forEach((src, pos) => {
       const t = document.createElement('button');
       t.className = 'tile'; t.dataset.pos = pos;
+      t.setAttribute('aria-label', 'Kachel ' + (pos + 1));
+      t.setAttribute('aria-pressed', 'false');
       const c = document.createElement('canvas'); c.width = cw; c.height = ch;
       const ctx = c.getContext('2d');
       const sx = (src % N) * cw, sy = Math.floor(src / N) * ch;
@@ -104,6 +155,11 @@
       t.addEventListener('click', () => onTap(pos));
       board.appendChild(t); tiles.push(t);
     });
+    snap.className = 'reference';
+    snap.hidden = true;
+    board.appendChild(snap);
+    preview.textContent = 'Vorlage ansehen';
+    preview.setAttribute('aria-pressed', 'false');
     sel = -1; moves = 0; startT = Date.now(); playing = true;
     movesEl.textContent = 'Züge: 0';
     clearInterval(timerId); timerId = setInterval(tick, 250); tick();
@@ -113,9 +169,9 @@
     timeEl.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   }
   function onTap(pos) {
-    if (!playing) return;
-    if (sel === -1) { sel = pos; tiles[pos].classList.add('sel'); return; }
-    if (sel === pos) { tiles[pos].classList.remove('sel'); sel = -1; return; }
+    if (!playing || !snap.hidden) return;
+    if (sel === -1) { sel = pos; tiles[pos].classList.add('sel'); tiles[pos].setAttribute('aria-pressed','true'); return; }
+    if (sel === pos) { tiles[pos].classList.remove('sel'); tiles[pos].setAttribute('aria-pressed','false'); sel = -1; return; }
     [order[sel], order[pos]] = [order[pos], order[sel]];
     const a = tiles[sel], b = tiles[pos];
     const ca = a.querySelector('canvas'), cb = b.querySelector('canvas');
@@ -123,7 +179,7 @@
     const ta = xa.getImageData(0, 0, ca.width, ca.height);
     const tb = xb.getImageData(0, 0, cb.width, cb.height);
     xa.putImageData(tb, 0, 0); xb.putImageData(ta, 0, 0);
-    a.classList.remove('sel'); sel = -1; moves++;
+    a.classList.remove('sel'); a.setAttribute('aria-pressed','false'); sel = -1; moves++;
     movesEl.textContent = 'Züge: ' + moves;
     if (order.every((v, i) => v === i)) win();
   }
@@ -131,16 +187,39 @@
     playing = false; clearInterval(timerId);
     tiles.forEach((t, i) => setTimeout(() => t.classList.add('win'), i * 90));
     const s = Math.floor((Date.now() - startT) / 1000);
-    setTimeout(() => {
+    winTimer = setTimeout(() => {
       overlay.classList.remove('hidden');
-      overlay.querySelector('.logo').textContent = '🎉';
       overlay.querySelector('h2').textContent = 'Geschafft!';
       overlay.querySelector('p').innerHTML = 'Zeit: <b>' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '</b> · Züge: <b>' + moves + '</b><br>Dein Gesicht ist wieder heil.';
-      startBtn.textContent = 'Neues Foto'; startBtn.disabled = false;
+      startBtn.textContent = 'Kamera starten'; startBtn.disabled = false; startBtn.focus();
     }, N * N * 90 + 400);
   }
-  startBtn.addEventListener('click', () => { if (video.srcObject) { overlay.classList.add('hidden'); takePhoto(); } else startCam(); });
-  newBtn.addEventListener('click', takePhoto);
+  startBtn.addEventListener('click', () => video.srcObject ? takePhoto() : startCam());
+  newBtn.addEventListener('click', () => {
+    clearInterval(timerId);
+    clearTimeout(winTimer);
+    playing = false;
+    board.replaceChildren();
+    snap = null;
+    overlay.querySelector('h2').textContent = 'Neues Porträt';
+    overlay.querySelector('p').textContent = 'Richte dein Gesicht im quadratischen Ausschnitt aus.';
+    overlay.classList.remove('hidden');
+    startCam();
+  });
+  preview.addEventListener('click', () => {
+    if (!snap) return;
+    snap.hidden = !snap.hidden;
+    tiles.forEach(tile => { tile.disabled = !snap.hidden; });
+    preview.textContent = snap.hidden ? 'Vorlage ansehen' : 'Zum Puzzle';
+    preview.setAttribute('aria-pressed', String(!snap.hidden));
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || overlay.classList.contains('hidden')) return;
+    stopCamera();
+    startBtn.disabled = false;
+    startBtn.textContent = 'Kamera starten';
+  });
+  window.addEventListener('pagehide', stopCamera);
 })();
 </script>
 </body>
