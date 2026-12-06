@@ -1,23 +1,16 @@
-Baue die Web-App «Verwechsel-Porträt» als eine einzige, vollständige `index.html` (HTML, CSS und JavaScript in einer Datei).
+Baue die Web-App «Foto aus Fotos» als `index.html` plus `copy.js` (Texte EN/DE/FR/ES) im Common Design von Leave Now / Clean Now (Papier, Kobalt, Messing, Zinnober, Zuricc-Schriften).
 
-Idee: Dein Kamerabild als Schiebepuzzle mit vertauschten Augen und Mund.
+Idee: Ein Hauptbild wird als Mosaik aus den eigenen Galerie-Fotos zusammengesetzt und zerfällt in immer kleinere Stücke.
 
 Muss (MVP):
-- Webcam-Standbild aufnehmen
-- In 3×3 Kacheln teilen und mischen
-- Tippen tauscht zwei Kacheln
-- Gelöst → kleine Animation, Zeit und Züge
-
-Fertig ist die App, wenn: Ich kann mein Gesicht zurücksortieren.
+- Hauptbild aufnehmen oder wählen, 30–400 Kachel-Fotos aus der Galerie wählen (verkleinert auf 128 px)
+- Ohne Kachel-Fotos: Bild aus sich selbst
+- Stufen 6 → 12 → 24 → 48 → 96 Kacheln pro Zeile, «Feiner», «Gröber», «Zerfallen lassen» mit Zerfall-Animation
+- Farbvergleich über vier Viertel pro Foto, Malus für Wiederholungen, keine gleichen Nachbarn
+- Farb-Mogelei-Regler, Reinzoomen, Bild speichern (Teilen oder Download)
+- Sprüche pro Stufe
 
 Rahmen:
-- Mobile-first, funktioniert auf iPhone (Safari) und Android (Chrome), grosse Touch-Flächen
-- Oberfläche auf Deutsch (Schweizer Schreibweise, «ss» statt «ß»)
-- Kein Build-Schritt, kein eigener Server, kein Login; Bibliotheken nur per CDN, nur wenn nötig
-- Daten nur lokal (localStorage oder URL-Parameter)
-- Klare Fehlermeldung, wenn eine Berechtigung oder API fehlt
-- Kamera mit `getUserMedia`; nichts hochladen, alles bleibt auf dem Gerät.
-
-Nicht bauen (kommt später): Live-Modus: Kacheln bleiben Kamerabild; Mit Face-Landmarks nur Augen und Mund vertauschen; 4×4-Modus; Verwechseltes Porträt als Kunstbild speichern.
-
-Gib nur den kompletten Inhalt der `index.html` aus.
+- Mobile-first, iPhone (Safari) und Android (Chrome), grosse Touch-Flächen
+- Kein Build-Schritt, kein Server, keine Uploads; alles bleibt auf dem Gerät
+- Klare Meldung, wenn ein Bild nicht lesbar ist oder der Speicher nicht reicht
